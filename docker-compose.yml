@@ -1,0 +1,141 @@
+version: "3.9"
+
+networks:
+  mss-net:
+
+volumes:
+  acc-db:
+  brand-db:
+  blindbox-db:
+
+services:
+  # === MSAccount Service ===
+  msaccount-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "YourStrong!Passw0rd"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1434:1433"
+    volumes:
+      - acc-db:/var/opt/mssql
+    networks: [ mss-net ]
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'YourStrong!Passw0rd' -Q 'SELECT 1' || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  msaccount-app:
+    build:
+      context: ./MSAccount_SE184069
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8081
+      DB_HOST: msaccount-db
+      DB_PORT: 1433
+      DB_NAME: msaccount
+      DB_USER: sa
+      DB_PASS: YourStrong!Passw0rd
+    depends_on:
+      msaccount-db:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    networks: [ mss-net ]
+
+  # === MSBrand Service ===
+  msbrand-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "YourStrong!Passw0rd"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1435:1433"
+    volumes:
+      - brand-db:/var/opt/mssql
+    networks: [ mss-net ]
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'YourStrong!Passw0rd' -Q 'SELECT 1' || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  msbrand-app:
+    build:
+      context: ./MSBrand_SE184069
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8083
+      DB_HOST: msbrand-db
+      DB_PORT: 1433
+      DB_NAME: msbrand
+      DB_USER: sa
+      DB_PASS: YourStrong!Passw0rd
+    depends_on:
+      msbrand-db:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+    networks: [ mss-net ]
+
+  # === MSBlindBox Service ===
+  msblindbox-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "YourStrong!Passw0rd"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1436:1433"
+    volumes:
+      - blindbox-db:/var/opt/mssql
+    networks: [ mss-net ]
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'YourStrong!Passw0rd' -Q 'SELECT 1' || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  msblindbox-app:
+    build:
+      context: ./MSBlindBox_SE184069
+    environment:
+      MSBRAND_URL: http://msbrand-app:8083
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8082
+      DB_HOST: msblindbox-db
+      DB_PORT: 1433
+      DB_NAME: msblindbox
+      DB_USER: sa
+      DB_PASS: YourStrong!Passw0rd
+    depends_on:
+      msblindbox-db:
+        condition: service_healthy
+    ports:
+      - "8082:8082"
+    networks: [ mss-net ]
+
+  # === API Gateway ===
+  apigateway-app:
+    build:
+      context: ./APIGateway_SE184069
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8080
+      MSACCOUNT_URL: http://msaccount-app:8081
+      MSBRAND_URL: http://msbrand-app:8083
+      MSBLINDBOX_URL: http://msblindbox-app:8082
+    depends_on:
+      msaccount-app:
+        condition: service_started
+      msbrand-app:
+        condition: service_started
+      msblindbox-app:
+        condition: service_started
+    ports:
+      - "8080:8080"
+    networks: [ mss-net ]
+
